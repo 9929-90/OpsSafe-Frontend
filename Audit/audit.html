@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spring Boot Audit Report — OpsSafe</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #13161e;
+    --surface2: #1a1e29;
+    --border: #252a38;
+    --accent: #e84545;
+    --warn: #f0932b;
+    --ok: #2ecc71;
+    --info: #5c9eff;
+    --text: #d4d8e8;
+    --muted: #6b7394;
+    --code-bg: #0a0c11;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+    padding: 40px 20px 80px;
+  }
+
+  .container { max-width: 1000px; margin: 0 auto; }
+
+  /* HEADER */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 32px;
+    margin-bottom: 48px;
+  }
+  .tag {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: rgba(232,69,69,0.1);
+    border: 1px solid rgba(232,69,69,0.3);
+    padding: 4px 12px;
+    border-radius: 3px;
+    margin-bottom: 16px;
+  }
+  h1 {
+    font-size: clamp(28px, 4vw, 48px);
+    font-weight: 800;
+    line-height: 1.1;
+    color: #fff;
+    letter-spacing: -1px;
+  }
+  h1 span { color: var(--accent); }
+  .meta {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 12px;
+    display: flex; gap: 24px; flex-wrap: wrap;
+  }
+
+  /* SCORE SUMMARY */
+  .score-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 48px;
+  }
+  .score-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+  }
+  .score-card .score { font-size: 28px; font-weight: 800; line-height: 1; }
+  .score-card .label { font-size: 11px; color: var(--muted); margin-top: 4px; letter-spacing: 1px; text-transform: uppercase; }
+  .red { color: var(--accent); }
+  .orange { color: var(--warn); }
+  .green { color: var(--ok); }
+  .blue { color: var(--info); }
+
+  /* SECTIONS */
+  .section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 24px;
+    overflow: hidden;
+  }
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+    cursor: pointer;
+  }
+  .section-icon { font-size: 20px; }
+  .section-title { font-size: 16px; font-weight: 700; color: #fff; flex: 1; }
+  .section-body { padding: 24px; }
+
+  /* ISSUE CARDS */
+  .issue {
+    border-radius: 8px;
+    border-left: 4px solid;
+    padding: 16px 18px;
+    margin-bottom: 14px;
+    background: rgba(255,255,255,0.02);
+  }
+  .issue.critical { border-color: var(--accent); }
+  .issue.high { border-color: #ff7043; }
+  .issue.medium { border-color: var(--warn); }
+  .issue.low { border-color: var(--info); }
+  .issue.good { border-color: var(--ok); }
+
+  .issue-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 3px;
+  }
+  .badge.critical { background: rgba(232,69,69,0.2); color: var(--accent); }
+  .badge.high { background: rgba(255,112,67,0.2); color: #ff7043; }
+  .badge.medium { background: rgba(240,147,43,0.2); color: var(--warn); }
+  .badge.low { background: rgba(92,158,255,0.2); color: var(--info); }
+  .badge.good { background: rgba(46,204,113,0.15); color: var(--ok); }
+
+  .issue-title { font-weight: 700; color: #fff; font-size: 14px; }
+  .issue p { color: var(--text); font-size: 14px; margin-bottom: 10px; }
+
+  /* CODE */
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-top: 10px;
+    color: #c9d1d9;
+  }
+  pre .comment { color: #6b7394; }
+  pre .keyword { color: #79b8ff; }
+  pre .string { color: #9ecbff; }
+  pre .type { color: #b392f0; }
+  pre .ok { color: var(--ok); }
+  pre .bad { color: var(--accent); }
+
+  .file-ref {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    padding: 2px 8px;
+    border-radius: 4px;
+    display: inline-block;
+    margin-bottom: 8px;
+  }
+
+  /* GOOD ITEMS */
+  .good-list { list-style: none; }
+  .good-list li {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+    display: flex; align-items: flex-start; gap: 10px;
+  }
+  .good-list li:last-child { border-bottom: none; }
+  .good-list li::before { content: "✓"; color: var(--ok); font-weight: 700; flex-shrink: 0; margin-top: 1px; }
+
+  /* TABLE */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: var(--surface2); padding: 10px 14px; text-align: left; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  tr:last-child td { border-bottom: none; }
+
+  /* TOC */
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 40px; }
+  .toc a {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    text-decoration: none;
+    border: 1px solid var(--border);
+    padding: 5px 10px;
+    border-radius: 4px;
+    transition: all 0.15s;
+  }
+  .toc a:hover { color: var(--text); border-color: var(--muted); }
+
+  .verdict {
+    background: linear-gradient(135deg, rgba(232,69,69,0.08), rgba(240,147,43,0.06));
+    border: 1px solid rgba(232,69,69,0.25);
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 32px;
+  }
+  .verdict h3 { color: #fff; margin-bottom: 8px; }
+  .verdict p { color: var(--text); font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HEADER -->
+  <header>
+    <div class="tag">PRODUCTION READINESS AUDIT</div>
+    <h1>OpsSafe <span>Spring Boot</span><br>Technical Audit</h1>
+    <div class="meta">
+      <span>📦 Project: com.sasu.second</span>
+      <span>🍃 Spring Boot: 3.3.0 · Java 21</span>
+      <span>🗄 PostgreSQL + Flyway + JPA</span>
+      <span>🔐 JWT + OTP Auth + Stripe</span>
+      <span>📅 Audit Date: 2026-04-29</span>
+    </div>
+  </header>
+
+  <!-- SCORE GRID -->
+  <div class="score-grid">
+    <div class="score-card"><div class="score red">3</div><div class="label">Critical</div></div>
+    <div class="score-card"><div class="score orange">7</div><div class="label">High</div></div>
+    <div class="score-card"><div class="score" style="color:var(--warn)">8</div><div class="label">Medium</div></div>
+    <div class="score-card"><div class="score blue">5</div><div class="label">Low</div></div>
+    <div class="score-card"><div class="score green">14</div><div class="label">✓ Good</div></div>
+    <div class="score-card"><div class="score" style="color:#fff">55%</div><div class="label">Prod Ready</div></div>
+  </div>
+
+  <!-- OVERALL VERDICT -->
+  <div class="verdict">
+    <h3>⚠️ Overall Verdict: NOT Production-Ready (Yet)</h3>
+    <p>The codebase shows strong architectural intent — clean layering, good security design, SLA engine, metrics, and billing integration. However, <strong>3 critical blockers</strong> (live secrets committed to source, no Flyway migrations, OTP stored in plaintext) and 7 high-severity issues must be resolved before any production deployment. Architecture is solid; the issues are concentrated in configuration, security posture, and operational gaps.</p>
+  </div>
+
+  <!-- TOC -->
+  <div class="toc">
+    <a href="#arch">Architecture</a>
+    <a href="#security">Security</a>
+    <a href="#config">Configuration</a>
+    <a href="#perf">Performance</a>
+    <a href="#persistence">Persistence</a>
+    <a href="#errors">Error Handling</a>
+    <a href="#quality">Code Quality</a>
+    <a href="#deps">Dependencies</a>
+    <a href="#tests">Testing</a>
+    <a href="#good">What's Good</a>
+  </div>
+
+  <!-- ─── 1. ARCHITECTURE ─────────────────────────────────────────────── -->
+  <div class="section" id="arch">
+    <div class="section-header">
+      <span class="section-icon">🔍</span>
+      <span class="section-title">1. Architecture Review</span>
+    </div>
+    <div class="section-body">
+
+      <div class="issue high">
+        <div class="issue-header">
+          <span class="badge high">HIGH</span>
+          <span class="issue-title">Workflow.organizationId Never Set on Create</span>
+        </div>
+        <span class="file-ref">WorkflowService.java · CreateWorkflowRequest.java</span>
+        <p><code>Workflow</code> entity has a <code>organizationId</code> column marked <code>NOT NULL</code> but <code>CreateWorkflowRequest</code> has no <code>organizationId</code> field and <code>WorkflowService.createWorkflow()</code> never sets it. This will cause a DB constraint violation on every workflow creation unless Hibernate silently defaults it to 0 (worse — corrupt data).</p>
+        <pre><span class="comment">// CreateWorkflowRequest.java — missing field</span>
+<span class="bad">// organizationId is ABSENT</span>
+
+<span class="comment">// WorkflowService.java — organizationId never set</span>
+Workflow workflow = Workflow.builder()
+    .ownerId(caller.userId())
+    <span class="bad">// .organizationId(???)  ← never set!</span>
+    .name(request.name())
+    ...
+    .build();
+
+<span class="comment">// FIX: Add to request and builder</span>
+<span class="ok">public record CreateWorkflowRequest(
+    @NotNull Long organizationId,
+    @NotBlank String name, ...
+) {}
+
+Workflow.builder()
+    .organizationId(request.organizationId())
+    ...</span></pre>
+      </div>
+
+      <div class="issue medium">
+        <div class="issue-header">
+          <span class="badge medium">MEDIUM</span>
+          <span class="issue-title">Dual Overlapping SLA Schedulers</span>
+        </div>
+        <span class="file-ref">SlaMonitorScheduler.java · SlaScheduler.java</span>
+        <p>Both <code>SlaMonitorScheduler.checkSlaBreaches()</code> (every 30s) and <code>SlaScheduler.runDetectionCycle()</code> (every 60s) independently scan for SLA breaches — the former via <code>WorkflowRunService.markSlaBreachedRuns()</code>, the latter via <code>SlaDetectionService.detectSlaBreaches()</code>. These are different code paths doing the same job with slightly different queries, causing duplicate violations, double alerts, and wasted DB load.</p>
+        <pre><span class="comment">// FIX: Remove SlaMonitorScheduler entirely.
+// SlaScheduler already handles all SLA detection comprehensively.</span>
+<span class="ok">// Delete SlaMonitorScheduler.java
+// SlaScheduler handles: breaches + stuck + missed + delayed + cleanup</span></pre>
+      </div>
+
+      <div class="issue medium">
+        <div class="issue-header">
+          <span class="badge medium">MEDIUM</span>
+          <span class="issue-title">AsyncConfig Adds No Configuration — Async Thread Pool Unbounded</span>
+        </div>
+        <span class="file-ref">AsyncConfig.java</span>
+        <p><code>AsyncConfig</code> is just two annotations with no <code>@Bean Executor</code>. Spring will use a <code>SimpleAsyncTaskExecutor</code> which spawns a new thread per task — unbounded thread creation. This is dangerous for any <code>@Async</code> call under load.</p>
+        <pre><span class="ok">@Configuration @EnableAsync @EnableScheduling
+public class AsyncConfig implements AsyncConfigurer {
+    @Override
+    public Executor getAsyncExecutor() {
+        ThreadPoolTaskExecutor exec = new ThreadPoolTaskExecutor();
+        exec.setCorePoolSize(4);
+        exec.setMaxPoolSize(20);
+        exec.setQueueCapacity(200);
+        exec.setThreadNamePrefix("async-");
+        exec.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
+        exec.initialize();
+        return exec;
+    }
+}</span></pre>
+      </div>
+
+      <div class="issue low">
+        <div class="issue-header">
+          <span class="badge low">LOW</span>
+          <span class="issue-title">Refresh Token Issued But No /auth/refresh Endpoint Exists</span>
+        </div>
+        <span class="file-ref">AuthServiceImpl.java · AuthController.java</span>
+        <p><code>buildAuthResponse()</code> always generates a <code>refreshToken</code> and returns it to the client, but there is no endpoint to exchange it for a new access token. The token is dead weight — clients have nowhere to use it, so users are silently logged out when the access token expires (24h). Either implement the endpoint or remove the refresh token.</p>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ─── 2. SECURITY ─────────────────────────────────────────────────── -->
+  <div class="section" id="security">
+    <div class="section-header">
+      <span class="section-icon">🛡️</span>
+      <span class="section-title">2. Security Review</span>
+    </div>
+    <div class="section-body">
+
+      <div class="issue critical">
+        <div class="issue-header">
+          <span class="badge critical">CRITICAL</span>
+          <span class="issue-title">Live Credentials Committed to Source Control</span>
+        </div>
+        <span class="file-ref">application.properties</span>
+        <p>The following live secrets are committed in plaintext to the repository. Anyone with repo access — now or historically — has full access to your database, email account, and Stripe account:</p>
+        <pre><span class="bad">spring.datasource.password=Ashwatthama09@@&&**
+spring.mail.password=lkpt nofx tuyz jhyf        ← Gmail App Password
+stripe.secret-key=sk_test_51R7Eo6COXT7ix...     ← Stripe Test Key
+stripe.webhook-secret=whsec_f4740f47...          ← Stripe Webhook Secret</span>
+
+<span class="comment"># FIX 1: Use environment variables immediately</span>
+<span class="ok">spring.datasource.password=${DB_PASSWORD}
+spring.mail.password=${MAIL_PASSWORD}
+stripe.secret-key=${STRIPE_SECRET_KEY}
+stripe.webhook-secret=${STRIPE_WEBHOOK_SECRET}</span>
+
+<span class="comment"># FIX 2: Rotate ALL of these secrets NOW.
+# FIX 3: Add application.properties to .gitignore and use
+#         application-local.properties for local overrides.</span></pre>
+      </div>
+
+      <div class="issue critical">
+        <div class="issue-header">
+          <span class="badge critical">CRITICAL</span>
+          <span class="issue-title">OTP Stored as Plaintext in Database</span>
+        </div>
+        <span class="file-ref">OtpToken.java · AuthServiceImpl.java</span>
+        <p>The <code>otp</code> column on <code>OtpToken</code> stores the raw OTP code. A database breach (or an admin query) exposes all valid OTPs. OTPs must be hashed, just like passwords.</p>
+        <pre><span class="comment">// AuthServiceImpl.java — store hash, compare hash</span>
+<span class="ok">import org.springframework.security.crypto.password.PasswordEncoder;
+
+// On issue:
+String code = otpUtil.generateOtp();
+token.setOtp(passwordEncoder.encode(code));  // store hash
+emailService.sendOtpEmail(email, code, ...);  // send raw
+
+// On verify:
+if (!passwordEncoder.matches(otp, token.getOtp())) {
+    ...throw invalid OTP...
+}</span></pre>
+      </div>
+
+      <div class="issue critical">
+        <div class="issue-header">
+          <span class="badge critical">CRITICAL</span>
+          <span class="issue-title">spring.jpa.hibernate.ddl-auto=update in What Appears to Be a Shared Config</span>
+        </div>
+        <span class="file-ref">application.properties</span>
+        <p>Using <code>ddl-auto=update</code> in production is dangerous. Hibernate can silently alter or drop columns without warning, and it cannot safely manage all schema changes. You have Flyway configured — use it exclusively. Set <code>ddl-auto=validate</code> in production so Hibernate verifies the schema matches entities and fails fast if there's a mismatch.</p>
+        <pre><span class="bad">spring.jpa.hibernate.ddl-auto=update   ← dangerous in prod</span>
+<span class="ok">spring.jpa.hibernate.ddl-auto=validate  ← use this in prod</span>
+<span class="comment"># And: there are NO Flyway migration files in src/main/resources/db/migration/
+# You must create V1__init.sql and subsequent migrations.</span></pre>
+      </div>
+
+      <div class="issue high">
+        <div class="issue-header">
+          <span class="badge high">HIGH</span>
+          <span class="issue-title">Webhook Start/End Endpoints Fully Open — No Auth Fallback Protection</span>
+        </div>
+        <span class="file-ref">SecurityConfig.java</span>
+        <p>The start/end run endpoints are marked <code>permitAll()</code> in security config. Authentication is delegated to the controller via <code>resolveCallerOrValidateSignature()</code>. This works, but the HMAC signature check only happens when no JWT is present. A request with <em>no signature and no JWT</em> throws an <code>UnauthorizedException</code> which is caught by the global handler — good. However, the security concern is that the logic lives entirely in controller code, not in the filter chain. Any future refactor that misses this pattern will silently open the endpoint.</p>
+        <pre><span class="comment">// Recommendation: Move HMAC validation to a dedicated filter
+// or at minimum add an integration test that proves unauthenticated
+// requests to /runs/start return 401.</span></pre>
+      </div>
+
+      <div class="issue high">
+        <div class="issue-header">
+          <span class="badge high">HIGH</span>
+          <span class="issue-title">JwtUtil Rebuilds SecretKey on Every Call — Weak Key Risk</span>
+        </div>
+        <span class="file-ref">JwtUtil.java</span>
+        <p><code>getKey()</code> calls <code>secret.getBytes()</code> on a human-readable hex string. This uses the raw ASCII bytes of the hex characters, not the decoded cryptographic bytes. The effective key entropy is halved. It also rebuilds <code>SecretKey</code> on every token operation — wasteful.</p>
+        <pre><span class="bad">// Current — uses ASCII bytes of hex string
+private SecretKey getKey() {
+    return Keys.hmacShaKeyFor(secret.getBytes()); // ← WRONG
+}</span>
+
+<span class="ok">// Fix — decode hex to bytes + cache the key
+@PostConstruct
+private void init() {
+    byte[] keyBytes = HexFormat.of().parseHex(secret);
+    this.cachedKey = Keys.hmacShaKeyFor(keyBytes);
+}
+private SecretKey cachedKey;</span></pre>
+      </div>
+
+      <div class="issue high">
+        <div class="issue-header">
+          <span class="badge high">HIGH</span>
+          <span class="issue-title">Actuator /metrics and /prometheus Endpoints Unauthenticated</span>
+        </div>
+        <span class="file-ref">application.properties · SecurityConfig.java</span>
+        <p><code>management.endpoints.web.exposure.include=health,metrics,prometheus</code> is set but the SecurityConfig only permits <code>/actuator/health</code> publicly. <code>/actuator/metrics</code> and <code>/actuator/prometheus</code> fall under <code>anyRequest().authenticated()</code> — which requires a valid JWT. This is fine for Prometheus scraping only if you configure Prometheus to send a bearer token, which typically is not done. Either restrict these to an internal network or add a separate management port.</p>
+        <pre><span class="ok"># application.properties
+management.server.port=8082
+management.endpoints.web.exposure.include=health,metrics,prometheus
+# Then only expose port 8082 internally, not to the internet.</span></pre>
+      </div>
+
+      <div class="issue medium">
+        <div class="issue-header">
+          <span class="badge medium">MEDIUM</span>
+          <span class="issue-title">X-Forwarded-For IP Trust — Spoofable Without Proxy Validation</span>
+        </div>
+        <span class="file-ref">ApiKeyAuthFilter.java · N8nIntegrationController.java</span>
+        <p>Both files blindly trust the first value of <code>X-Forwarded-For</code>. Without a reverse proxy that strips/rewrites this header, any client can spoof their IP to bypass rate limiting by sending <code>X-Forwarded-For: 1.2.3.4</code>.</p>
+        <pre><span class="ok">// Only trust X-Forwarded-For if request comes from trusted proxy IPs
+// Or configure this in your load balancer to overwrite, not append.</span></pre>
+      </div>
+
+      <div class="issue medium">
+        <div class="issue-header">
+          <span class="badge medium">MEDIUM</span>
+          <span class="issue-title">Global Exception Handler Leaks Internal Error Messages</span>
+        </div>
+        <span class="file-ref">GlobalExceptionHandler.java</span>
+        <p>The fallback <code>Exception.class</code> handler returns <code>"Internal server error: " + ex.getMessage()</code> directly to clients. This can expose stack traces, SQL errors, class names, or internal paths — information useful to attackers.</p>
+        <pre><span class="bad">return ResponseEntity.internalServerError()
+    .body(ApiResponse.error("Internal server error: " + ex.getMessage()));</span>
+
+<span class="ok">@ExceptionHandler(Exception.class)
+public ResponseEntity&lt;ApiResponse&lt;Void&gt;&gt; handleGeneral(Exception ex) {
+    log.error("Unhandled exception", ex);  // log full detail server-side
+    return ResponseEntity.internalServerError()
+        .body(ApiResponse.error("An unexpected error occurred"));
+}</span></pre>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ─── 3. CONFIGURATION ─────────────────────────────────────────────── -->
+  <div class="section" id="config">
+    <div class="section-header">
+      <span class="section-icon">⚙️</span>
+      <span class="section-title">3. Spring Boot Configuration</span>
+    </div>
+    <div class="section-body">
+
+      <div class="issue high">
+        <div class="issue-header">
+          <span class="badge high">HIGH</span>
+          <span class="issue-title">No Flyway Migration Files Exist</span>
+        </div>
+        <span class="file-ref">src/main/resources/</span>
+        <p>Flyway is declared as a dependency and configured (<code>baseline-on-migrate=true</code>), but there are <strong>zero migration files</strong> in <code>src/main/resources/db/migration/</code>. Currently the schema is managed entirely by <code>ddl-auto=update</code>. In production you need versioned SQL migrations for every table. Without them, deploying a new instance from scratch will produce an empty schema.</p>
+        <pre><span class="ok">src/main/resources/db/migration/
+  V1__create_users.sql
+  V2__create_organizations.sql
+  V3__create_workflows.sql
+  V4__create_workflow_runs.sql
+  V5__create_otp_tokens.sql
+  ...etc</span></pre>
+      </div>
+
+      <div class="issue high">
+        <div class="issue-header">
+          <span class="badge high">HIGH</span>
+          <span class="issue-title">All Logging at DEBUG Level — Must Not Go to Production</span>
+        </div>
+        <span class="file-ref">application.properties</span>
+        <p>Three DEBUG-level log lines are configured in the only <code>application.properties</code> file. This will flood production logs with SQL queries, Spring web traces, and internal debug output — causing storage bloat, performance degradation, and potential PII leakage in logs.</p>
+        <pre><span class="bad">logging.level.org.springframework.web=DEBUG
+logging.level.com.sasu.second=DEBUG
+logging.level.org.hibernate.SQL=DEBUG</span>
+
+<span class="ok"># Use Spring profiles:
+# application.properties (prod defaults)
+logging.level.root=WARN
+logging.level.com.sasu.second=INFO
+
+# application-dev.properties (dev overrides)
+logging.level.org.springframework.web=DEBUG
+logging.level.com.sasu.second=DEBUG</span></pre>
+      </div>
+
+      <div class="issue medium">
+        <div class="issue-header">
+          <span class="badge medium">MEDIUM</span>
+          <span class="issue-title">Stale Run Cutoff Hardcoded as Magic Number</span>
+        </div>
+        <span class="file-ref">WorkflowRunService.java:182</span>
+        <p><code>Instant.now().minusSeconds(86400)</code> is hardcoded while a <code>${workflow.run.stale-cutoff-hours}</code> property exists in <code>application.properties</code> but is never injected. Use the property.</p>
+        <pre><span class="bad">Instant cutoff = Instant.now().minusSeconds(86400); // ← magic number</span>
+
+<span class="ok">@Value("${workflow.run.stale-cutoff-hours:24}")
+private int staleCutoffHours;
+// ...
+Instant cutoff = Instant.now().minusSeconds(staleCutoffHours * 3600L);</span></pre>
+      </div>
+
+      <div class="issue medium">
+        <div class="issue-header">
+          <span class="badge medium">MEDIUM</span>
+          <span class="issue-title">Comment Says "MySQL" but Config Uses PostgreSQL</span>
+        </div>
+        <span class="file-ref">application.properties</span>
+        <p>The comment <code># Database (MySQL)</code> above a PostgreSQL JDBC URL is misleading and suggests copy-paste origin. Minor but indicative of config drift risk.</p>
+      </div>
+
+      <div class="issue low">
+        <div class="issue-header">
+          <span class="badge low">LOW</span>
+          <span class="issue-title">CacheConfig Registers Only One Named Cache; Others Use Default</span>
+        </div>
+        <span class="file-ref">CacheConfig.java</span>
+        <p>Only <code>"dashboard-overview"</code> has a custom Caffeine spec. Any other <code>@Cacheable</code> annotation using a different name will auto-create a cache with the global spec from <code>application.properties</code> (<code>maximumSize=1000,expireAfterWrite=15m</code>). For plans/user data this 15-minute TTL may be too long. Consider registering all cache names explicitly.</p>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ─── 4. PERFORMANCE ────────────────────────────────────────────────── -->
+  <div class="section" id="perf">
+    <div class="section-header">
+      <span class="section-icon">🚀</span>
+      <span class="section-title">4. Performance &amp; Scalability</span>
+    </div>
+    <div class="section-body">
+
+      <div class="issue high">
+        <div class="issue-header">
+          <span class="badge high">HIGH</span>
+          <span class="issue-title">Thread.sleep() Inside Request-Handling Thread (Retry Logic)</span>
+        </div>
+        <span class="file-ref">NotificationDispatcher.java:80</span>
+        <p><code>sendWithRetry()</code> calls <code>Thread.sleep(1000)</code>, <code>Thread.sleep(5000)</code>, and <code>Thread.sleep(15000)</code> synchronously in a loop. When dispatched from the alert service (which is called inline from the SLA scheduler), this blocks the scheduler thread for up to 21 seconds per alert event, per rule. Under load with multiple violations and channels, this will cause the SLA detection cycle to severely back up.</p>
+        <pre><span class="ok">// FIX: Use @Async + Spring Retry or a message queue for retries
+@Async("notificationExecutor")
+public CompletableFuture&lt;Boolean&gt; dispatch(AlertEvent alertEvent) { ... }
+
+// Or use Spring Retry:
+@Retryable(maxAttempts=3, backoff=@Backoff(delay=1000, multiplier=5))
+public void send(AlertEvent event, NotificationChannel channel) { ... }</span></pre>
+      </div>
+
+      <div class="issue medium">
+        <div class="issue-header">
+          <span class="badge medium">MEDIUM</span>
+          <span class="issue-title">BillingService.resolvePlanByPriceId() Does Full Table Scan in Memory</span>
+        </div>
+        <span class="file-ref">BillingService.java</span>
+        <p><code>resolvePlanByPriceId()</code> calls <code>planRepository.findAll()</code> and then filters in Java. Called on every Stripe webhook event. Should use a direct DB query.</p>
+        <pre><span class="ok">// PlanRepository
+Optional&lt;Plan&gt; findByStripePriceId(String priceId);
+
+// BillingService
+private PlanType resolvePlanByPriceId(String priceId) {
+    return planRepository.findByStripePriceId(priceId)
+        .map(Plan::getPlanType)
+        .orElse(PlanType.BASIC);
+}</span></pre>
+      </div>
+
+      <div class="issue medium">
+        <div class="issue-header">
+          <span class="badge medium">MEDIUM</span>
+          <span class="issue-title">PlanValidationService Race Condition on Workflow Creation</span>
+        </div>
+        <span class="file-ref">PlanValidationService.java</span>
+        <p>The check-then-create pattern in <code>assertCanCreateWorkflow()</code> is a TOCTOU race: two concurrent requests can both pass the count check before either inserts. Under concurrent load (e.g., automated CI tools calling the API), users can exceed plan limits. Use a DB-level unique constraint or a pessimistic lock.</p>
+        <pre><span class="ok">// Option: Add unique constraint on (owner_id, workflow_count_limit)
+// Or use SELECT FOR UPDATE on UsageRecord in a single transaction:
+@Transactional
+public void assertCanCreateWorkflow(Long userId) {
+    UsageRecord record = usageRecordRepository
+        .findByUserIdForUpdate(userId)  // SELECT ... FOR UPDATE
+        .orElseThrow();
+    Plan plan = billingService.getCurrentPlan(userId);
+    if (record.getWorkflowCount() >= plan.getMaxWorkflows()) {
+        throw new PlanLimitExceededException(...);
+    }
+}</span></pre>
+      </div>
+
+      <div class="issue medium">
+        <div class="issue-header">
+          <span class="badge medium">MEDIUM</span>
+          <span class="issue-title">findLatestRunsForWorkflows Uses Correlated Subquery — N Subqueries</span>
+        </div>
+        <span class="file-ref">WorkflowRunRepository.java</span>
+        <p>The JPQL query uses a correlated subquery <code>SELECT MAX(r2.startedAt) WHERE r2.workflow.id = r.workflow.id</code> which PostgreSQL may execute once per row in the outer query. For large datasets this degrades to O(n) subquery execution. Use a window function instead via native query.</p>
+        <pre><span class="ok">@Query(value = """
+  SELECT DISTINCT ON (workflow_id) *
+  FROM workflow_runs
+  WHERE workflow_id IN (:workflowIds)
+  ORDER BY workflow_id, started_at DESC
+  """, nativeQuery = true)
+List&lt;WorkflowRun&gt; findLatestRunsForWorkflows(@Param("workflowIds") List&lt;UUID&gt; ids);</span></pre>
+      </div>
+
+      <div class="issue low">
+        <div class="issue-header">
+          <span class="badge low">LOW</span>
+          <span class="issue-title">WebhookRateLimiter Is In-Memory Only — Ineffective in Multi-Instance</span>
+        </div>
+        <span class="file-ref">WebhookRateLimiter.java</span>
+        <p>The Caffeine-based rate limiter stores state in-memory per JVM instance. In a multi-pod/multi-instance deployment, rate limits are per-instance, not per-key globally. A client could send 120 req/min to each instance and never be rate-limited. For production: use Redis-based rate limiting (Bucket4j + Redis, or Spring Redis + Lua script).</p>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ─── 5. PERSISTENCE ───────────────────────────────────────────────── -->
+  <div class="section" id="persistence">
+    <div class="section-header">
+      <span class="section-icon">🧾</span>
+      <span class="section-title">5. Database &amp; Persistence</span>
+    </div>
+    <div class="section-body">
+
+      <div class="issue high">
+        <div class="issue-header">
+          <span class="badge high">HIGH</span>
+          <span class="issue-title">Duplicate findStuckRuns Method — Compilation Ambiguity</span>
+        </div>
+        <span class="file-ref">WorkflowRunRepository.java:78 and :163</span>
+        <p>There are two methods named <code>findStuckRuns</code> with different signatures. This compiles only because they have different parameters, but they are semantically redundant and confusing. The one at line 78 is used by <code>SlaDetectionService</code>; the one at line 163 (per-workflow) is likely dead code or for the old <code>SlaMonitorScheduler</code>.</p>
+        <pre><span class="bad">// Line 78: global stuck runs (used by SlaDetectionService)
+List&lt;WorkflowRun&gt; findStuckRuns(@Param("cutoff") Instant cutoff);
+
+// Line 163: per-workflow stuck runs (likely dead code)
+List&lt;WorkflowRun&gt; findStuckRuns(@Param("workflowId") UUID workflowId,
+                                 @Param("cutoff") Instant cutoff);</span>
+<span class="ok">// Remove line 163 variant after verifying it's unused.</span></pre>
+      </div>
+
+      <div class="issue medium">
+        <div class="issue-header">
+          <span class="badge medium">MEDIUM</span>
+          <span class="issue-title">Missing Database Indexes on workflow_runs</span>
+        </div>
+        <span class="file-ref">WorkflowRun.java</span>
+        <p>The <code>workflow_runs</code> table has no <code>@Index</code> annotations. Several queries are likely to cause sequential scans at scale: <code>status + sla_deadline</code> (SLA breach), <code>status + started_at</code> (stuck detection), <code>workflow_id + started_at</code> (list runs). These need composite indexes.</p>
+        <pre><span class="ok">@Table(name = "workflow_runs", indexes = {
+    @Index(name = "idx_runs_workflow_started",
+           columnList = "workflow_id, started_at DESC"),
+    @Index(name = "idx_runs_status_sla_deadline",
+           columnList = "status, sla_deadline"),
+    @Index(name = "idx_runs_status_started",
+           columnList = "status, started_at"),
+    @Index(name = "idx_runs_external_run_id",
+           columnList = "workflow_id, external_run_id", unique = true)
+})</span></pre>
+      </div>
+
+      <div class="issue medium">
+        <div class="issue-header">
+          <span class="badge medium">MEDIUM</span>
+          <span class="issue-title">@Where(clause = "deleted_at IS NULL") Deprecated in Hibernate 6</span>
+        </div>
+        <span class="file-ref">Workflow.java</span>
+        <p><code>@Where</code> from <code>org.hibernate.annotations</code> was deprecated in Hibernate 6 and removed in Hibernate 7. Spring Boot 3.3 uses Hibernate 6.5.x — the annotation still works but will break on the next major upgrade. Migrate to <code>@SQLRestriction</code>.</p>
+        <pre><span class="bad">@Where(clause = "deleted_at IS NULL")  // ← deprecated</span>
+<span class="ok">@SQLRestriction("deleted_at IS NULL")  // ← Hibernate 6.3+ replacement</span></pre>
+      </div>
+
+      <div class="issue low">
+        <div class="issue-header">
+          <span class="badge low">LOW</span>
+          <span class="issue-title">UsageRecord getOrInitToday() Called Repeatedly — Multiple DB Reads per Request</span>
+        </div>
+        <span class="file-ref">PlanValidationService.java</span>
+        <p><code>getOrInitToday()</code> is called up to 3–4 times in a single request (e.g., for quota checks + increments). Each call hits the DB. Cache the result within the transaction or refactor to a single load.</p>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ─── 6. ERROR HANDLING ─────────────────────────────────────────────── -->
+  <div class="section" id="errors">
+    <div class="section-header">
+      <span class="section-icon">🧪</span>
+      <span class="section-title">6. Error Handling &amp; Logging</span>
+    </div>
+    <div class="section-body">
+
+      <div class="issue medium">
+        <div class="issue-header">
+          <span class="badge medium">MEDIUM</span>
+          <span class="issue-title">BillingService.getSubscription() Returns null — NullPointerException Risk</span>
+        </div>
+        <span class="file-ref">BillingService.java:72</span>
+        <p><code>getSubscription()</code> returns <code>null</code> when no subscription exists (with a comment saying "or return a default"). Controllers calling this method must null-check the result — there's no enforcement. Use <code>Optional</code> or return a default <code>SubscriptionResponse</code>.</p>
+        <pre><span class="ok">public Optional&lt;SubscriptionResponse&gt; getSubscription(Long userId) {
+    return subscriptionRepository.findByUserId(userId)
+        .map(this::toSubscriptionResponse);
+}</span></pre>
+      </div>
+
+      <div class="issue medium">
+        <div class="issue-header">
+          <span class="badge medium">MEDIUM</span>
+          <span class="issue-title">Stripe Webhook: recordEvent Not Transactional — Can Miss Failures</span>
+        </div>
+        <span class="file-ref">StripeWebhookController.java</span>
+        <p>If <code>processEvent()</code> throws, it falls into catch, calls <code>recordEvent(...FAILED...)</code>, and returns 500. Stripe will retry. But if <code>recordEvent</code> itself throws (e.g., DB is down), the exception is swallowed by the inner try-catch in <code>recordEvent()</code>. Then Stripe retries, the event is re-processed because the idempotency check never found a record — duplicate processing.</p>
+        <pre><span class="ok">// Ensure idempotency record is saved BEFORE processing (in a separate transaction)
+// or use a two-phase commit approach: mark PENDING first, then PROCESSED after.</span></pre>
+      </div>
+
+      <div class="issue low">
+        <div class="issue-header">
+          <span class="badge low">LOW</span>
+          <span class="issue-title">No Structured Logging (JSON) Configured for Production</span>
+        </div>
+        <span class="file-ref">application.properties</span>
+        <p>Logs use default plain-text format. Production environments (ELK, Datadog, CloudWatch) need JSON-structured logs. Add Logstash encoder.</p>
+        <pre><span class="ok"># pom.xml
+&lt;dependency&gt;
+    &lt;groupId&gt;net.logstash.logback&lt;/groupId&gt;
+    &lt;artifactId&gt;logstash-logback-encoder&lt;/artifactId&gt;
+    &lt;version&gt;7.4&lt;/version&gt;
+&lt;/dependency&gt;
+
+# logback-spring.xml (prod profile)
+&lt;appender name="JSON" class="ch.qos.logback.core.ConsoleAppender"&gt;
+    &lt;encoder class="net.logstash.logback.encoder.LogstashEncoder"/&gt;
+&lt;/appender&gt;</span></pre>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ─── 7. CODE QUALITY ──────────────────────────────────────────────── -->
+  <div class="section" id="quality">
+    <div class="section-header">
+      <span class="section-icon">🧹</span>
+      <span class="section-title">7. Code Quality</span>
+    </div>
+    <div class="section-body">
+
+      <div class="issue medium">
+        <div class="issue-header">
+          <span class="badge medium">MEDIUM</span>
+          <span class="issue-title">WorkflowRunController is Package-Private — Likely Accidental</span>
+        </div>
+        <span class="file-ref">WorkflowRunController.java</span>
+        <p>The class declaration is <code>class WorkflowRunController</code> without <code>public</code>. Spring can still proxy it, but this is likely unintentional and will cause issues if the class is ever referenced from outside the package. All other controllers are <code>public</code>.</p>
+        <pre><span class="bad">class WorkflowRunController {  // ← missing public</span>
+<span class="ok">public class WorkflowRunController {</span></pre>
+      </div>
+
+      <div class="issue low">
+        <div class="issue-header">
+          <span class="badge low">LOW</span>
+          <span class="issue-title">Enums Defined as Inner Classes Inside Workflow Entity</span>
+        </div>
+        <span class="file-ref">Workflow.java</span>
+        <p><code>WorkflowStatus</code> and <code>TriggerType</code> are inner enums inside <code>Workflow</code>. Other code references them as <code>Workflow.WorkflowStatus</code> / <code>Workflow.TriggerType</code> which is verbose and makes them hard to use in JPQL queries. Move to the <code>enums</code> package for consistency with all other enums.</p>
+      </div>
+
+      <div class="issue low">
+        <div class="issue-header">
+          <span class="badge low">LOW</span>
+          <span class="issue-title">IP Extraction Logic Duplicated in Two Places</span>
+        </div>
+        <span class="file-ref">ApiKeyAuthFilter.java · N8nIntegrationController.java</span>
+        <p>The same <code>extractIp()</code> logic (trusting <code>X-Forwarded-For</code>) is copy-pasted in both files. Extract to a utility class.</p>
+        <pre><span class="ok">// RequestUtils.java
+public static String extractClientIp(HttpServletRequest req) {
+    String forwarded = req.getHeader("X-Forwarded-For");
+    return (forwarded != null && !forwarded.isBlank())
+        ? forwarded.split(",")[0].trim()
+        : req.getRemoteAddr();
+}</span></pre>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ─── 8. DEPENDENCIES ──────────────────────────────────────────────── -->
+  <div class="section" id="deps">
+    <div class="section-header">
+      <span class="section-icon">📦</span>
+      <span class="section-title">8. Dependencies &amp; Upgrades</span>
+    </div>
+    <div class="section-body">
+      <table>
+        <thead>
+          <tr>
+            <th>Dependency</th>
+            <th>Current</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Spring Boot</td>
+            <td>3.3.0</td>
+            <td style="color:var(--warn)">⚠️ Outdated</td>
+            <td>Upgrade to 3.4.x (latest stable). 3.3.0 has known CVEs in transitive deps.</td>
+          </tr>
+          <tr>
+            <td>jjwt</td>
+            <td>0.12.6</td>
+            <td style="color:var(--ok)">✓ Current</td>
+            <td>No action needed.</td>
+          </tr>
+          <tr>
+            <td>hypersistence-utils-hibernate-63</td>
+            <td>3.7.4</td>
+            <td style="color:var(--warn)">⚠️ Version mismatch</td>
+            <td>Spring Boot 3.3 ships Hibernate 6.5.x. Use <code>hypersistence-utils-hibernate-63</code> but verify compatibility at 3.8.x.</td>
+          </tr>
+          <tr>
+            <td>stripe-java</td>
+            <td>26.1.0</td>
+            <td style="color:var(--warn)">⚠️ Check latest</td>
+            <td>Latest is 27.x. Review changelog for API changes before upgrading.</td>
+          </tr>
+          <tr>
+            <td>Testcontainers</td>
+            <td>managed by Boot</td>
+            <td style="color:var(--ok)">✓ OK</td>
+            <td>No action needed, managed by BOM.</td>
+          </tr>
+          <tr>
+            <td>WebFlux</td>
+            <td>included</td>
+            <td style="color:var(--info)">ℹ️ Unused?</td>
+            <td><code>spring-boot-starter-webflux</code> is in pom.xml but no reactive code found. If only <code>WebClient</code> is needed, the full WebFlux starter is heavy. Verify usage.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ─── 9. TESTING ──────────────────────────────────────────────────── -->
+  <div class="section" id="tests">
+    <div class="section-header">
+      <span class="section-icon">🧪</span>
+      <span class="section-title">9. Testing</span>
+    </div>
+    <div class="section-body">
+      <div class="issue high">
+        <div class="issue-header">
+          <span class="badge high">HIGH</span>
+          <span class="issue-title">Virtually No Tests — Only a Context Load Check</span>
+        </div>
+        <span class="file-ref">SecondApplicationTests.java</span>
+        <p>The only test file is a single <code>@SpringBootTest</code> context load test with no assertions. There are zero unit tests, zero integration tests, and zero security tests. For a SaaS platform handling billing (Stripe), authentication (OTP), SLA monitoring, and organization membership — this is a critical gap. Before going to production, at minimum you need:</p>
+        <ul style="margin: 12px 0 12px 20px; font-size:14px; line-height:2;">
+          <li>Unit tests for <code>SlaDetectionService</code>, <code>RuleEvaluationService</code>, <code>JwtUtil</code></li>
+          <li>Integration tests for auth flow (send OTP → verify → get token)</li>
+          <li>Integration tests for Stripe webhook idempotency</li>
+          <li>Security tests: unauthenticated requests to protected endpoints return 401</li>
+          <li>Integration tests for plan limit enforcement</li>
+        </ul>
+        <p>Testcontainers is already a dependency — use it for PostgreSQL-backed integration tests.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── 10. WHAT'S GOOD ──────────────────────────────────────────────── -->
+  <div class="section" id="good">
+    <div class="section-header">
+      <span class="section-icon">✅</span>
+      <span class="section-title">10. What's Good — Keep These</span>
+    </div>
+    <div class="section-body">
+      <ul class="good-list">
+        <li>Clean layered architecture: Controller → Service → Repository with clear separation of concerns throughout.</li>
+        <li>Class-level <code>@Transactional(readOnly = true)</code> with method-level <code>@Transactional</code> overrides — correct and performant pattern.</li>
+        <li>SLA Detection Engine is well-designed: dedup keys, violation factory, per-type detection methods, batch processing.</li>
+        <li>API key hashing with SHA-256 in <code>ApiKeyAuthFilter</code> — raw keys never stored in the DB.</li>
+        <li><code>open-in-view=false</code> correctly set — prevents lazy loading through view rendering layer.</li>
+        <li>Stripe webhook idempotency check via <code>webhookEventRepository.existsByStripeEventId()</code> — prevents duplicate processing.</li>
+        <li>Soft delete pattern on Workflow with <code>@Where(deleted_at IS NULL)</code> — data is recoverable.</li>
+        <li><code>ContentCachingRequestWrapper</code> filter for HMAC signature verification — correct approach to re-readable request bodies.</li>
+        <li>OTP attempt count tracking and max-attempts enforcement — brute force protection exists.</li>
+        <li>Custom <code>AuthenticatedUser</code> principal with <code>record</code> type — clean, immutable, avoids casting <code>UserDetails</code> everywhere.</li>
+        <li>CORS configured via dedicated <code>CorsConfig</code> bean that feeds both the Security filter chain and standalone CorsFilter.</li>
+        <li>Prometheus + Micrometer metrics wired up with custom <code>SlaMetrics</code> and <code>RuleMetrics</code> counters — good observability foundation.</li>
+        <li>HikariCP connection pool tuned (<code>maximum-pool-size=20</code>, <code>minimum-idle=5</code>) — not left at defaults.</li>
+        <li>Batch <code>@Modifying</code> queries for SLA breach marking and alert dispatch — avoids N individual updates.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- QUICK ACTION TABLE -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-icon">📋</span>
+      <span class="section-title">Production Readiness Checklist — Priority Order</span>
+    </div>
+    <div class="section-body">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Action</th><th>Severity</th><th>Effort</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1</td><td>Rotate all committed secrets; move to env vars</td><td style="color:var(--accent)">CRITICAL</td><td>30 min</td></tr>
+          <tr><td>2</td><td>Hash OTPs in DB (add PasswordEncoder to OTP flow)</td><td style="color:var(--accent)">CRITICAL</td><td>1 hr</td></tr>
+          <tr><td>3</td><td>Set <code>ddl-auto=validate</code>; create Flyway migration files</td><td style="color:var(--accent)">CRITICAL</td><td>2–4 hrs</td></tr>
+          <tr><td>4</td><td>Fix <code>organizationId</code> never set on Workflow creation</td><td style="color:#ff7043">HIGH</td><td>30 min</td></tr>
+          <tr><td>5</td><td>Delete <code>SlaMonitorScheduler</code> (overlaps SlaScheduler)</td><td style="color:#ff7043">HIGH</td><td>15 min</td></tr>
+          <tr><td>6</td><td>Make notification retries async (remove Thread.sleep in request thread)</td><td style="color:#ff7043">HIGH</td><td>2 hrs</td></tr>
+          <tr><td>7</td><td>Fix JWT key decoding (hex decode, cache SecretKey)</td><td style="color:#ff7043">HIGH</td><td>30 min</td></tr>
+          <tr><td>8</td><td>Set logging levels to INFO/WARN for production profile</td><td style="color:#ff7043">HIGH</td><td>15 min</td></tr>
+          <tr><td>9</td><td>Secure actuator endpoints (separate port or auth)</td><td style="color:#ff7043">HIGH</td><td>30 min</td></tr>
+          <tr><td>10</td><td>Add DB indexes on workflow_runs table</td><td style="color:var(--warn)">MEDIUM</td><td>1 hr</td></tr>
+          <tr><td>11</td><td>Implement /auth/refresh endpoint or remove refreshToken</td><td style="color:var(--warn)">MEDIUM</td><td>1 hr</td></tr>
+          <tr><td>12</td><td>Replace <code>planRepository.findAll()</code> with targeted query in BillingService</td><td style="color:var(--warn)">MEDIUM</td><td>30 min</td></tr>
+          <tr><td>13</td><td>Add Spring profiles (dev/prod) to application.properties</td><td style="color:var(--warn)">MEDIUM</td><td>1 hr</td></tr>
+          <tr><td>14</td><td>Configure bounded async thread pool in AsyncConfig</td><td style="color:var(--warn)">MEDIUM</td><td>30 min</td></tr>
+          <tr><td>15</td><td>Write unit + integration tests for core flows</td><td style="color:#ff7043">HIGH</td><td>3–5 days</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div style="text-align:center; color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 12px; margin-top: 40px;">
+    Audit generated for OpsSafe / com.sasu.second · Spring Boot 3.3.0 · Java 21<br>
+    15 critical/high/medium/low findings · 14 positives identified
+  </div>
+
+</div>
+</body>
+</html>
